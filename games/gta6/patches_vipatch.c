@@ -190,7 +190,7 @@ const struct ng_patch_def ng_gta6_vipatch[] = {
     {"vi-no-dark-edges", "No Dark Edges", "OverkillLabs3 (VI-Patch)", 0, 1, 5, vl7},
     {"vi-no-depth-of-field", "No depth of field", "ZiZc3 (VI-Patch)", 0, 1, 1, vl8},
     {"vi-no-lens-flare", "No lens flare", "ZiZc3 (VI-Patch)", 0, 1, 2, vl9},
-    {"vi-weather-fix-classic", "Weather fix Classic", "ZiZc3 (VI-Patch)", 5, 0, 7, vl10}, /* never applied on 01.003.001: the game's own weather works here (stock_known 0 = always refused) */
+    {"vi-weather-fix-classic", "Weather fix Classic", "ZiZc3 (VI-Patch)", 5, 1, 7, vl10},
     {"vi-uncensored", "Uncensored", "ZiZc3 (VI-Patch)", 0, 1, 1, vl11},
     {"vi-ultrawide-21-9", "Ultrawide 21:9", "ZiZc3, Kemerd (VIctory) (VI-Patch)", 7, 1, 3, vl12},
     {"vi-ultrawide-32-9", "Ultrawide 32:9", "ZiZc3, Kemerd (VIctory) (VI-Patch)", 7, 1, 3, vl13},
