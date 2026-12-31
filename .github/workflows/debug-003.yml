@@ -1,0 +1,65 @@
+# Builds the debug and release loaders of this branch (game profile: GTA VI 01.003.001) and keeps them as artifacts.
+# Toolchain as docs/TOOLCHAIN.md lists it. Host tests are not run: they are written for 01.002.001's profile.
+name: debug-003
+on:
+  workflow_dispatch:
+  push:
+    branches: [debug-003]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 60
+    steps:
+      - name: Tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git make gcc g++ python3 python3-mako python3-yaml \
+            python3-pil python3-packaging clang lld llvm glslang-tools spirv-tools curl unzip xz-utils zstd file bison flex
+          git config --global --add safe.directory '*'
+          clang --version | head -1; ld.lld --version; gcc --version | head -1
+          glslangValidator --version | head -2; spirv-opt --version | head -2; python3 --version
+      - uses: actions/checkout@v4
+      - name: Shader compiler cache
+        id: psbc
+        uses: actions/cache@v4
+        with:
+          path: psbc-sdk
+          key: psbc-6b6bb20-u2604-v1
+      - name: Shader compiler (opengnm-psbc with the PS5 patch)
+        if: steps.psbc.outputs.cache-hit != 'true'
+        run: |
+          git init -q psbc-sdk && cd psbc-sdk
+          git remote add origin https://github.com/darkxex/ps5-opengl
+          git fetch -q --depth=1 origin 6b6bb2039f741287ed7f1bc6bc4b2c589709a0ba
+          git checkout -q FETCH_HEAD
+          git log -1 --format='ps5-opengl %H %s'
+          python3 tools/fetch-sources.py
+          bash toolchain/build-opengnm-psbc.sh
+          ls -la third_party/opengnm-psbc/libpsbc.a third_party/opengnm-psbc/libpsbc/psbc_compile.h
+      - name: PS5 payload SDK
+        run: |
+          set -x
+          curl -fsSL -o sdk.zip https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip || {
+            curl -fsSL https://api.github.com/repos/ps5-payload-dev/sdk/releases | grep -E '"(tag_name|browser_download_url)"' | head -40; exit 1; }
+          mkdir -p sdk && unzip -q sdk.zip -d sdk
+          find sdk -maxdepth 3 -name 'prospero-clang*' | head
+      - name: Build
+        run: |
+          export PSBC_DIR=$PWD/psbc-sdk/third_party/opengnm-psbc
+          export PS5_PAYLOAD_SDK=$(dirname $(dirname $(find $PWD/sdk -name prospero-clang | head -1)))
+          echo "PS5_PAYLOAD_SDK=$PS5_PAYLOAD_SDK"
+          make gen
+          make shaders
+          make core
+          make loader
+          sha256sum build/*/ps5-fg-ng.elf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps5-fg-ng-003-debug
+          path: |
+            build/debug/ps5-fg-ng.elf
+            build/release/ps5-fg-ng.elf
