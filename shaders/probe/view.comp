@@ -67,7 +67,7 @@ void main()
     } else if (VIEW == 3) {
         vec3 c = max(texelFetch(colour, at(colour, p), 0).rgb, 0.0);
         o.rgb = pow(c / (1.0 + c), vec3(1.0 / 2.2));
-    } else if (VIEW == 9 || VIEW == 10) {
+    } else if (VIEW == 9 || VIEW == 10 || VIEW == 22) {
         // texel for texel: the middle of NG's added frame (9) or of the game's frame (10)
         o = texelFetch(shown, p + (textureSize(shown, 0) - ng.render_size) / 2, 0);
     } else {
