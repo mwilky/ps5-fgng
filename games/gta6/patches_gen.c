@@ -376,8 +376,8 @@ const struct ng_patch_def ng_gta6_patch[] = {
     {"fx-lifetime", "L3+R3 effect image lifetimes (render below output)", "bsk", 0, 1, 2, l13},
     {"skipintro", "Skip intro logos", "ZiZc3", 0, 1, 2, l14},
     {"closefix", "Close game fix", "Eizovoid", 0, 1, 1, l15},
-    {"weather", "Dynamic weather", "HSgod", 5, 1, 3, l16},
-    {"weather-story", "Story Mode Weather Fix", "ZiZc3, TaPiOn-, idarius (VI-Patch)", 5, 1, 2, l17},
+    {"weather", "Dynamic weather", "HSgod", 5, 0, 3, l16}, /* never applied on 01.003.001: the game's own weather works here (stock_known 0 = always refused) */
+    {"weather-story", "Story Mode Weather Fix", "ZiZc3, TaPiOn-, idarius (VI-Patch)", 5, 0, 2, l17}, /* never applied on 01.003.001: the game's own weather works here (stock_known 0 = always refused) */
     {"fov-110", "Field of view 110 %", "FGNG", 6, 1, 2, l18},
     {"fov-120", "Field of view 120 %", "FGNG", 6, 1, 2, l19},
     {"fov-130", "Field of view 130 %", "FGNG", 6, 1, 2, l20},
