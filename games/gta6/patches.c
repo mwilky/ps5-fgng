@@ -34,9 +34,9 @@ extern const struct ng_patch_def ng_gta6_vipatch[];
 extern const struct ng_patch_need ng_gta6_vipatch_need[];
 
 /* the PSSR availability check's import stub as the game ships it: jmp [slot]; push; jmp to the lazy binder */
-#define PSSR_CHECK 0x8f67550u
-static const uint8_t pssr_stock[16] = { 0xff, 0x25, 0x0a, 0x33, 0x48, 0x01, 0x68, 0x06,
-                                        0x01, 0x00, 0x00, 0xe9, 0x80, 0xef, 0xff, 0xff };
+#define PSSR_CHECK 0x8ec7540u /* 01.003.001 (a port: games/gta6/game.c) */
+static const uint8_t pssr_stock[16] = { 0xff, 0x25, 0x12, 0xf4, 0x47, 0x01, 0x68, 0x07,
+                                        0x01, 0x00, 0x00, 0xe9, 0x70, 0xef, 0xff, 0xff };
 static const uint8_t pssr_off[3] = { 0x31, 0xc0, 0xc3 }; /* xor eax, eax; ret */
 
 enum { PSSR_NO, PSSR_LIVE };
@@ -111,10 +111,10 @@ static void needs(const struct ng_patch_set *set, struct ng_patch_plan *p, const
  * (core/fx.h). His launch sizes, HSgod's and VI-Patch's write both scales too. Texture Detail (lod_bias) acts only
  * where the render is below the output: never at a launch size alone, where the game's own bias is the right one for
  * the picture's size. */
-#define RENDER_TAA 0x62eadc0u
+#define RENDER_TAA 0x61f98e0u
 #define RENDER_MIN 27
 #define RENDER_MAX 40
-static const uint8_t taa_stock[18] = { 0xc4, 0xe2, 0x79, 0x18, 0x05, 0x23, 0x0c, 0x99, 0x03,
+static const uint8_t taa_stock[18] = { 0xc4, 0xe2, 0x79, 0x18, 0x05, 0x1b, 0x09, 0x9e, 0x03,
                                        0xc5, 0xf8, 0x13, 0x87, 0x90, 0x00, 0x00, 0x00, 0xc3 };
 static const uint8_t taa_tail[13] = { 0x89, 0x87, 0x90, 0x00, 0x00, 0x00, 0x89, 0x87, 0x94, 0x00, 0x00, 0x00, 0xc3 };
 static uint8_t taa_now[sizeof taa_stock], pssr_now[11];
@@ -371,36 +371,29 @@ static const struct ng_patch_live live[] = {
 
 /* what a player's XML patch may not change, besides NG's own hooks (loader/patch.c takes those from game.c) */
 static const struct ng_patch_keep keep[] = {
-    { 0x8f67550, 0x10, "the PSSR check (NG's upscaler setting sets it)" },
-    { 0xa3ea860, 8, "the PSSR check (NG's upscaler setting sets it)" },
-    { 0x2afbfc0, 0x100, "the upscaler the motion vectors come from" },
-    { 0x62e8200, 0xe00, "the upscaler the motion vectors come from" },
-    { 0x62eae60, 0x800, "the upscaler the motion vectors come from" },
-    { 0xe7c5500, 0xe7c8000 - 0xe7c5500, "frame generation's shared data" },
+    { 0x8ec7540, 0x10, "the PSSR check (NG's upscaler setting sets it)" },
+    { 0xa346958, 0x8, "the PSSR check (NG's upscaler setting sets it)" },
+    { 0x299add0, 0x100, "the upscaler the motion vectors come from" },
+    { 0x61f6d20, 0xe00, "the upscaler the motion vectors come from" },
+    { 0x61f9980, 0x800, "the upscaler the motion vectors come from" },
+    { 0xe6e1de0, 0x2220, "frame generation's shared data" },
 };
 
 /* ps5-mvfg's UP_RES_SITES: every frame rate, "1080p" and "PSSR scale" entry seen writes one of these, and NG sets
  * them itself (frame limit, upscaler setting) */
-static const uint32_t blocked[] = {
-    0x3f73db4, 0x3f73dc9, 0x3f73dd7,            /* output size */
-    0x3f73e51, 0x3f73e57, 0x3f73ecd, 0x3f73ef3, /* frame rate limit */
-    0x40d2bc8, 0x40d2be1, 0x41ec831,            /* frame rate limit */
-    0xabab49c, 0xabab4a0,                       /* the game's frame step */
-    0x44a3300, 0x851c8a8, 0x8522321,            /* flip interval */
-    0x62eadc0,                                  /* the TAA upscaler's render size */
-    0x62e6bc5,                                  /* PSSR's render share */
+static const uint32_t blocked[] = { /* 01.003.001's, in the order of 01.002.001's list (git history) */
+    0x3d1dc67, 0x3d1dc7c, 0x3d1dc8a, 0x3d1dd04, 0x3d1dd0a, 0x3d1dd80, 0x3d1dda6, 0x3fc24d8, 0x3fc24f1, 0x409e2a1, 0xab01fdc, 0xab01fe0, 0x4358240, 0x8491658, 0x84970d1, 0x61f98e0, 0x61f56e5,
 };
 
 /* ps5-mvfg's fingerprint (fingerprint.h) less the PSSR check, which settings, backports and the PS Patch System change */
 static const struct ng_patch_keep print[] = {
-    { 0x8f678e0, 0x10, "the register import" },
-    { 0x8f69210, 0x10, "the flip import" },
-    { 0x2afbfc0, 0x100, "the fallback upscaler's constructor" },
-    { 0x62e8200, 0xe00, "the upscaler's shader set-up" },
-    { 0x62eae60, 0x800, "the upscaler's apply" },
+    { 0x8ec78d0, 0x10, "the register import" },
+    { 0x8ec9200, 0x10, "the flip import" },
+    { 0x299add0, 0x100, "the fallback upscaler's constructor" },
+    { 0x61f6d20, 0xe00, "the upscaler's shader set-up" },
+    { 0x61f9980, 0x800, "the upscaler's apply" },
 };
-static const uint64_t print_sum[] = { 0x67e83ac8ec94c69full, 0x98ae345bbab3a60full, 0x28d428654a87a242ull,
-                                      0xa68698685bec133full, 0x8cebdd6ee94c9d7eull };
+static const uint64_t print_sum[] = { 0xd19daa0cd2b6a234ull, 0x2d77be576413370cull, 0x8e9d2527a86f6b9cull, 0xc161fcf7aaacbc37ull, 0x50fa445cca88cd3cull };
 
 /* status.txt weather= (loader/patch.c ng_patch_watch), read only: what the weather patches work on, at the places the
  * patches themselves use on 01.002.001 (the Story fix's cave, weather-story at 0x8f6a400, disassembled): the three
@@ -425,7 +418,7 @@ static int wx_rd(const struct ng_patch_env *env, uint64_t at, void *buf, size_t 
     return env->rd(env->pid, at, buf, n);
 }
 
-static int watch(const struct ng_patch_set *set, const struct ng_patch_env *env, const uint8_t *result, const char *gate,
+__attribute__((unused)) static int watch(const struct ng_patch_set *set, const struct ng_patch_env *env, const uint8_t *result, const char *gate,
                  char *out, size_t cap)
 {
     static const char *const ids[] = { NULL, "weather", "weather-story", "vi-weather-fix-classic" };
@@ -489,7 +482,7 @@ static int watch(const struct ng_patch_set *set, const struct ng_patch_env *env,
 
 const struct ng_patch_set ng_patch_set_gta6 = {
     .title_id = "PPSA38500",
-    .version = "01.002.001",
+    .version = "01.003.001",
     .patch = ng_gta6_patch,
     .count = NG_GTA6_PATCH_COUNT,
     .rules = rules,
@@ -507,13 +500,13 @@ const struct ng_patch_set ng_patch_set_gta6 = {
     .blocked_count = sizeof blocked / sizeof blocked[0],
     .blocked_why = "NG sets resolution and frame rate itself",
     /* every Weather fix seen hooks here; with frame generation the game crashed while loading (ps5-mvfg v0.6) */
-    .crash_at = 0x151bf25,
+    .crash_at = 0x14cb4ce,
     .crash_bytes = 7,
     .crash_why = "built in as the Story Mode Weather Fix (setting weather = 2)",
     .print = print,
     .print_sum = print_sum,
     .print_count = sizeof print / sizeof print[0],
-    .watch = watch,
+    .watch = NULL, /* the weather line of status.txt reads 01.002.001's places (WX_*): not ported */
     .alone = "closefix",
     .live = live,
     .live_count = sizeof live / sizeof live[0],

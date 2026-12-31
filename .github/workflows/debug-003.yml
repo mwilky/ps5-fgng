@@ -57,9 +57,20 @@ jobs:
           make core
           make loader
           sha256sum build/*/ps5-fg-ng.elf
+      - name: FSR3 shaders of the source before the subtitle fix (to compare with a release's)
+        run: |
+          export PSBC_DIR=$PWD/psbc-sdk/third_party/opengnm-psbc
+          git fetch -q --depth=1 origin d0417f5a06980b3cebbaa4f03237d4f064930f72
+          git show FETCH_HEAD:shaders/fsr3/fi_resolve.comp > shaders/fsr3/fi_resolve.comp
+          make gen shaders BUILD=build-stock
+          ls -la build-stock/release/shaders/fsr3/ build/release/shaders/fsr3/
+          git checkout -q shaders/fsr3/fi_resolve.comp
       - uses: actions/upload-artifact@v4
         with:
           name: ps5-fg-ng-003-debug
           path: |
             build/debug/ps5-fg-ng.elf
             build/release/ps5-fg-ng.elf
+            build-stock/release/shaders/fsr3/*.ngs
+            build/release/shaders/fsr3/*.ngs
+            build/debug/shaders/fsr3/*.ngs
