@@ -18,7 +18,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git make gcc g++ python3 python3-mako python3-yaml \
-            python3-pil python3-packaging clang lld llvm glslang-tools spirv-tools curl unzip xz-utils zstd file bison flex
+            python3-pil python3-packaging clang lld llvm glslang-tools spirv-tools curl unzip xz-utils zstd file bison flex bzip2
           git config --global --add safe.directory '*'
           clang --version | head -1; ld.lld --version; gcc --version | head -1
           glslangValidator --version | head -2; spirv-opt --version | head -2; python3 --version
@@ -54,6 +54,7 @@ jobs:
           export PSBC_DIR=$PWD/psbc-sdk/third_party/opengnm-psbc
           export PS5_PAYLOAD_SDK=$(dirname $(dirname $(find $PWD/sdk -name prospero-clang | head -1)))
           echo "PS5_PAYLOAD_SDK=$PS5_PAYLOAD_SDK"
+          bash tools/get_mbedtls.sh
           make gen
           make shaders
           make core
