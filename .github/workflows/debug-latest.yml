@@ -1,11 +1,10 @@
-# Builds the debug and release loaders of this branch (FGNG 1.0.1-lsfg4-test8's source plus a fix and a capture view)
-# and, to compare with the posted ELF, the release loader of the source as it is. Toolchain as docs/TOOLCHAIN.md
+# Builds the debug and release loaders of this branch (FGNG 1.0.1-lsfg4's source plus a fix and two debug views). Toolchain as docs/TOOLCHAIN.md
 # lists it. Host tests are not run.
-name: debug-101
+name: debug-latest
 on:
   workflow_dispatch:
   push:
-    branches: [debug-101]
+    branches: [debug-latest]
 permissions:
   contents: read
 jobs:
@@ -60,25 +59,11 @@ jobs:
           make core
           make loader
           sha256sum build/*/ps5-fg-ng.elf
-      - name: The source as it is (test8, cac9a17), release, to compare with the posted ELF
-        run: |
-          export PSBC_DIR=$PWD/psbc-sdk/third_party/opengnm-psbc
-          export PS5_PAYLOAD_SDK=$(dirname $(dirname $(find $PWD/sdk -name prospero-clang | head -1)))
-          git checkout -q cac9a17f -- shaders/fsr3/fi_resolve.comp shaders/probe/view.comp core/fsr3.c switches/switches.def
-          git status --short
-          make gen BUILD=build-test8
-          make shaders BUILD=build-test8
-          make core BUILD=build-test8
-          make loader BUILD=build-test8
-          sha256sum build-test8/*/ps5-fg-ng.elf
-          git checkout -q HEAD -- shaders/fsr3/fi_resolve.comp shaders/probe/view.comp core/fsr3.c switches/switches.def
       - uses: actions/upload-artifact@v4
         with:
-          name: ps5-fg-ng-101-debug
+          name: ps5-fg-ng-latest-debug
           path: |
             build/debug/ps5-fg-ng.elf
             build/release/ps5-fg-ng.elf
-            build-test8/release/ps5-fg-ng.elf
-            build-test8/release/shaders/fsr3/*.ngs
             build/release/shaders/fsr3/*.ngs
             build/debug/shaders/fsr3/*.ngs
