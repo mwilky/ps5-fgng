@@ -869,7 +869,8 @@ int fsr3_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int idle
 #ifdef NG_DEBUG_BUILD
     /* debug_view 19: the added frame tinted by the rule that made each pixel (as MOTION's 19); 20: his own tints */
     pc.flags |= NG_SW(&cfg, debug_view) == 19 ? F_NG_VIEW : NG_SW(&cfg, debug_view) == 20 ? F_HIS_VIEWS :
-                NG_SW(&cfg, debug_view) == 22 ? F_NG_VIEW | 524288u /* the rules as numbers on the odd rows */ : 0;
+                NG_SW(&cfg, debug_view) == 22 ? F_NG_VIEW | 524288u /* the rules as numbers on the odd rows */ :
+                NG_SW(&cfg, debug_view) == 23 ? 524288u /* the right half without the subtitle fix */ : 0;
 #endif
     plan_count = 0;
     plan_place = frame_no++ % RING;

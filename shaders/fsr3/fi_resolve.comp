@@ -53,8 +53,13 @@ bool uim_on(uint frame, vec2 q) /* any of the four texels a bilinear sample at q
     const ivec2 i = ivec2(floor(q - 0.5));
     return uim(frame, i) || uim(frame, i + ivec2(1, 0)) || uim(frame, i + ivec2(0, 1)) || uim(frame, i + ivec2(1, 1));
 }
+/* debug_view 23 (a port's own test): the left half of the picture with the subtitle fix's rules, the right half as
+ * before them, in the same frame. gFix is always true outside that view and in the release build */
+bool gFix = true;
 bool uim_at(uint frame, vec2 q) /* the same, with a margin */
 {
+    if (!gFix)
+        return uim_on(frame, q);
     /* the four texels and 2 px around them: the text's soft edge lies just outside the mask. 6 bits of 4 rows
      * (-2, 0, 1, 3), one word a row unless they cross into the next */
     const ivec2 i = clamp(ivec2(floor(q - 0.5)), ivec2(2), ivec2(int(UI_OW) - 4, int(UI_OH) - 4));
@@ -68,7 +73,7 @@ bool uim_at(uint frame, vec2 q) /* the same, with a margin */
 }
 ivec2 uim_near(uint frame, ivec2 o) /* the UI pixel at o, or one beside it; x < 0 = none */
 {
-    for (int k = 0; k < 5; k++)
+    for (int k = 0; k < (gFix ? 5 : 1); k++)
     {
         const ivec2 q = o + ivec2(k == 1 ? 1 : (k == 2 ? -1 : 0), k == 3 ? 1 : (k == 4 ? -1 : 0));
         if (uim(frame, q))
@@ -591,6 +596,10 @@ void main()
     if (o.x >= int(pc.w) || o.y >= int(pc.h))
         return;
     int dbg = 13;
+#ifdef NG_DEBUG_BUILD
+    /* debug_view 23: bit 19 alone (neither view's bit with it) */
+    gFix = (pc.flags & (524288u | 32768u | 2048u)) != 524288u || o.x < int(pc.w) / 2;
+#endif
 
     uint tCur = tags.tag[12u + slot_of(pc.seq)];
     /* bit 20 (V0.10 TEST 5E, the early timing): B's motion was prepped by THIS block's fi_mv_prep (fsr3.inc next_slot ==
@@ -1138,7 +1147,7 @@ void main()
         if (sA) visA = false;
         if (sB) visB = false;
         hudBoth = (sA && sB) || (sA && !visB) || (sB && !visA);
-        uiBeside = sA || sB;
+        uiBeside = gFix && (sA || sB);
     }
 
     vec3 cA = sample_col(frameA, qA, invFsz, hiPx).rgb;
