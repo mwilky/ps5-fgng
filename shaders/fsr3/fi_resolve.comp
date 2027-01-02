@@ -603,7 +603,7 @@ void main()
 #ifdef NG_DEBUG_BUILD
     /* debug_view 23: bit 19 alone (neither view's bit with it) */
     gFix = (pc.flags & (524288u | 32768u | 2048u)) != 524288u || o.x < int(pc.w) / 2;
-    gEdge = (pc.flags & (524288u | 32768u)) == (524288u | 32768u) && o.x < int(pc.w) / 2;
+    gEdge = (pc.flags & (524288u | 32768u)) == (524288u | 32768u) && (((o.x >> 6) + (o.y >> 6)) & 1) == 0;
 #endif
 
     uint tCur = tags.tag[12u + slot_of(pc.seq)];
