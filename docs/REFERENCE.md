@@ -46,12 +46,15 @@ four hours: PS5 and PS5 Pro, firmware 9.60 to 14.42, game versions 01.002.001 an
 of 170 consoles in its first hours; 121 of those consoles had a start with frame generation running, 49 had none (most
 for the first three known issues below).
 
-1.0.2-test1, the fixes for those three, has not run on a console yet.
+1.0.2: its test (1.0.2-test1 and 1.0.2-lsfg4-test1, the fixes for those three) sent 478 reports from 104 consoles in
+about a day and a half; 96 of those consoles had a start in which FGNG found no problem. Rest mode with the game open
+(#320) ran on testers' consoles on firmware 13.60 and 14.23, the unstretched ultrawide menus and 5K2K (#330) on their
+author's PS5 Pro. All of it together, as 1.0.2 has it, had not run on a console when it was released.
 
 ## Known issues
 
 - **With VI.QSSR b12 loaded, "another payload or a PS Patch System patch uses the game's spare data"** (1.0.1: 17 of 170
-  consoles). Both kept words in the same place, and both lower the game's memory budget. From 1.0.2-test1 on NG keeps
+  consoles). Both kept words in the same place, and both lower the game's memory budget. From 1.0.2 on NG keeps
   out of VI.QSSR's place and takes its memory off what VI.QSSR left. VI.QSSR b12 itself has to be in the game first: it
   switches itself off when it finds the budget lowered. VI.QSSR for FGNG (princ3-ali's build of it, `v0.2.7-fgng25`)
   goes in after FGNG and already ran beside 1.0.1. The same sentence can still come from another mod that writes where
@@ -122,7 +125,7 @@ for the first three known issues below).
   runs), then close the game and start it again: it starts with its own values on FGNG Graphics. On a row whose
   Restore Default lights, Restore Default does it for that row. The reports of 1.0.1 showed where it ends: within 6 s
   of the device reset FGNG asks for after it set the kept rows at a start (13 of 91 such resets, on 4 consoles; the
-  same rows went well at other starts). From 1.0.2-test1 on a start after such an end leaves the rows out and says so,
+  same rows went well at other starts). From 1.0.2 on a start after such an end leaves the rows out and says so,
   the next one tries again, and after two such ends in a row they stay out until a row is changed there. Why the reset
   ends the game is not known.
 - **A game that ends by itself on a base PS5** (to the home screen, some with CE-108255-1; one tester minutes after a
@@ -529,6 +532,14 @@ Everything NG reads or writes is in `/data/ps5-fg-ng`:
 
 Outside it NG reads only the PS Patch System's `/data/user/patches/xml_prospero/PPSA38500.xml` (`xml_patches=2`)
 and ps5-mvfg's lock files `/data/ps5-fg/state/auto.pid` and `armed.pid` (is ps5-mvfg running?).
+
+Rest mode with the game open: FGNG's loader leaves the game alone from the console's notice until 15 s after the game runs
+again (`loader/rest.h` says why; the ways are LPZ-Framegen's, by Lilpez and melon0918, FruitBasket's, by hadobedo and
+bemfavivaEC807E52, and DisBeJosh's #321). A setting changed in those 15 s is taken after them. `status.txt` `rest=`, and
+the `rest:` lines of `blackbox.txt`. A game whose memory cannot be read while it is still listed is waited for, one the
+system has stopped gets no signal, process start times are normalized against `KERN_BOOTTIME` (with a loader-vs-game
+shift fallback), and the core's pacing/grid waits guard against S3 TSC jumps. Seen to work on PS5 Pro (13.60 and 14.23,
+GTA VI 01.003.001) and base PS5 (13.60).
 
 While it runs: `enabled=0` in `settings.txt` (or the row) pauses and `enabled=1` resumes within a second; closing
 the game gives the core's memory back, and the loader waits for the next start.
