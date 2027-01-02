@@ -67,8 +67,8 @@ bool gEdge = false;
  * (owner's dumps of 2027-01-02, debug_view 27: 48 % of the post's pixels; 100 % with this) */
 /* debug_view 24 (the debug build only): see the end of main */
 bool gDump = false;
-bool gOutline = false;
-vec2 gSrcQ = vec2(0.0); bool gSrcB = false; /* the halo fix's sample: where, and from B? */ /* the outline test moved this pixel to another texel of the field */
+bool gOutline = false; /* the outline test moved this pixel to another texel of the field */
+vec2 gSrcQ = vec2(0.0); bool gSrcB = false; /* the halo fix's sample: where, and from B? */
 bool uim_at(uint frame, vec2 q) /* the same, with a margin */
 {
     if (!gFix)

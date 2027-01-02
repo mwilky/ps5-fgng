@@ -145,7 +145,7 @@ _Static_assert(PLAN_MAX * UBO_BYTES <= 0x1000 && 0x1000 + PLAN_MAX * FSR3_TABLE_
 _Static_assert(OFF_FSR3_RING + RING * FSR3_RING_STEP <= FSR3_END, "fsr3 places end in their region");
 /* the code, the fence, the ring, the prep's places, in this order and apart: the code's room ends where the fence's
  * 0x1000 starts (shaders_fit refuses code that is longer; tools/check_blob.py room refuses it in the build) */
-_Static_assert(OFF_FSR3_CODE % 0x100u == 0 && OFF_FSR3_CODE + 0x2a000u == OFF_FSR3 && OFF_FSR3 + 0x1000u == OFF_FSR3_RING &&
+_Static_assert(OFF_FSR3_CODE % 0x100u == 0 && OFF_FSR3_CODE + 0x2e000u == OFF_FSR3 && OFF_FSR3 + 0x1000u == OFF_FSR3_RING &&
                OFF_FSR3_RING + RING * FSR3_RING_STEP == OFF_FSR3_PREP, "fsr3 code room, fence and ring");
 /* the most passes a frame plans: with two added frames 38 of his (fsr3_ready: 4 + 3 + 2 + 3 + 3 + 8 x 2 + 5 + 2), UI
  * motion's two halves (add_uimo) and core/ui.c's two of the frame's start (add_ui). Fewer than PLAN_MAX: add() keeps
