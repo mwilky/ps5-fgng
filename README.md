@@ -44,8 +44,8 @@
 
 | File | What it is |
 |---|---|
-| **ps5-fg-ng-1.0.1.elf** | **FGNG**, with MOTION and FSR3. For PS5 and PS5 Pro. |
-| **ps5-fg-ng-1.0.1-lsfg4.elf** | FGNG with LSFG 4.0 in MOTION's place, once its pack is on the console ([below](#lossless-scaling-lsfg-40)). |
+| **ps5-fg-ng-1.0.2.elf** | **FGNG**, with MOTION and FSR3. For PS5 and PS5 Pro. |
+| **ps5-fg-ng-1.0.2-lsfg4.elf** | FGNG with LSFG 4.0 in MOTION's place, once its pack is on the console ([below](#lossless-scaling-lsfg-40)). |
 | **[fgng-lsfg4-kit-2.tar.xz](https://github.com/Swordpdf/ps5-fgng/releases/tag/v1.0.0)** | Makes that pack on your PC (in the 1.0.0 release, unchanged since), or use the [pack builder page](https://swordpdf.github.io/ps5-fgng/builder/). Neither holds any part of Lossless Scaling. |
 
 Send one of the two ELF files, not both. Get them from the **[latest release](https://github.com/Swordpdf/ps5-fgng/releases/latest)**.
@@ -67,7 +67,7 @@ send FGNG.
 
 ## Lossless Scaling (LSFG 4.0)
 
-`ps5-fg-ng-1.0.1-lsfg4.elf` makes the added frames with Lossless Scaling's frame generation, in MOTION's place.
+`ps5-fg-ng-1.0.2-lsfg4.elf` makes the added frames with Lossless Scaling's frame generation, in MOTION's place.
 FGNG ships none of it: you make a file, the pack, on a Windows PC with WSL from your own copy of Lossless Scaling, with
 the kit or the [pack builder page](https://swordpdf.github.io/ps5-fgng/builder/), and put it on the console as `/data/ps5-fg-ng/lsfg4.ngp`. The steps:
 [docs/LSFG4.md](https://github.com/Swordpdf/ps5-fgng/blob/lsfg4/docs/LSFG4.md).
