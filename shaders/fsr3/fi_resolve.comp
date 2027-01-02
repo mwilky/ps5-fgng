@@ -501,7 +501,7 @@ bool same_surface_z(float zA0, float zB0, float zP)
  * 14 cream    shadow on moving ground: ground warped, shadow kept (bit 17, in place of 3 / 7 / 9 / 12)
  * 15 lime     the shadow's edge: the warped sample nearer the same place's brightness (bit 21, TEST 5J)
  * Holes (no forward-projected texel reached o) are striped darker. */
-bool dbg_on() { return (pc.flags & 2048u) != 0u; }
+bool dbg_on() { return (pc.flags & 2048u) != 0u && (pc.flags & (524288u | 8388608u)) != (524288u | 8388608u); }
 /* branches, not a constant array: a dynamically indexed local array stays an OpVariable Function after spirv-opt,
  * and the console's spirv_to_nir crashed on those in this shader once (handoff crash #2) */
 vec3 dbg_col(int b)
@@ -633,21 +633,24 @@ void main()
      * texel holding x, y, z, w as 20-bit numbers (x and y * 64, z and w * 16384, each + 524288; 0 = not a number).
      * Right of it: frame A's pixels of the window (x 960..1439) and frame B's (x 1440..1919) as they are; the first
      * 8 pixels of A's top row hold t, the flags, the frame number, the window's first texel and the picture's size. */
-    if ((pc.flags & (2048u | 32768u | 524288u | 8388608u)) == (524288u | 8388608u))
+    if ((pc.flags & (32768u | 524288u | 8388608u)) == (524288u | 8388608u))
     {
         const ivec2 crop = ivec2((int(pc.w) - 1920) / 2, (int(pc.h) - 1080) / 2);
         const ivec2 p = o - crop;
-        if (p.x >= 0 && p.y >= 0 && p.x < 1920 && p.y < 1080 && (p.x < 480 || p.x >= 960))
+        /* debug_view 28 (with bit 11): the window is x 720..1199, the middle; the other columns in the same order */
+        const int wx = (pc.flags & 2048u) != 0u ? 720 : 480;
+        if (p.x >= 0 && p.y >= 0 && p.x < 1920 && p.y < 1080 && (p.x < wx || p.x >= wx + 480))
         {
-            const ivec2 w0 = crop + ivec2(480, 0);
+            const ivec2 w0 = crop + ivec2(wx, 0);
+            const int j = p.x < wx ? p.x : p.x - 480; /* the column among those outside the window: 0..1439 */
             const ivec2 m0 = ivec2(vec2(w0) * (1.0 / S_MV));
-            if (p.x >= 960)
+            if (j >= 480)
             {
-                const ivec2 s = w0 + ivec2((p.x - 960) % 480, p.y);
-                vec4 px = p.x < 1440 ? texelFetch(frameA, s, 0) : texelFetch(frameB, s, 0);
-                if (p.y == 0 && p.x < 968)
+                const ivec2 s = w0 + ivec2(j % 480, p.y);
+                vec4 px = j < 960 ? texelFetch(frameA, s, 0) : texelFetch(frameB, s, 0);
+                if (p.y == 0 && j < 488)
                 {
-                    const int i = p.x - 960;
+                    const int i = j - 480;
                     px = raw10(i == 0 ? uvec3(uint(pc.t * 1023.0 + 0.5), 693u, 341u) :
                                i == 1 ? uvec3(pc.flags & 1023u, (pc.flags >> 10u) & 1023u, (pc.flags >> 20u) & 1023u) :
                                i == 2 ? uvec3(pc.flags >> 30u, pc.seq & 1023u, (pc.seq >> 10u) & 1023u) :
@@ -660,8 +663,8 @@ void main()
                 imageStore(outImg, o, px);
                 return;
             }
-            const ivec2 tx = clamp(m0 + ivec2(p.x / 3, p.y / 3), ivec2(0), ivec2(int(MW) - 1, int(MH) - 1));
-            const int fld = p.y % 3, part = p.x % 3;
+            const ivec2 tx = clamp(m0 + ivec2(j / 3, p.y / 3), ivec2(0), ivec2(int(MW) - 1, int(MH) - 1));
+            const int fld = p.y % 3, part = j % 3;
             const vec4 g = fld == 0 ? texelFetch(gameMvField, tx, 0) : fld == 1 ? texelFetch(dmCurr, tx, 0) : texelFetch(dmPrev, tx, 0);
             const uint x = fix20(g.x, 64.0), y = fix20(g.y, 64.0), z = fix20(g.z, 16384.0), w = fix20(g.w, 16384.0);
             imageStore(outImg, o, raw10(part == 0 ? uvec3(x >> 10u, x & 1023u, y >> 10u) :
