@@ -67,7 +67,8 @@ bool gEdge = false;
  * (owner's dumps of 2027-01-02, debug_view 27: 48 % of the post's pixels; 100 % with this) */
 /* debug_view 24 (the debug build only): see the end of main */
 bool gDump = false;
-bool gOutline = false; /* the outline test moved this pixel to another texel of the field */
+bool gOutline = false;
+vec2 gSrcQ = vec2(0.0); bool gSrcB = false; /* the halo fix's sample: where, and from B? */ /* the outline test moved this pixel to another texel of the field */
 bool uim_at(uint frame, vec2 q) /* the same, with a margin */
 {
     if (!gFix)
@@ -629,6 +630,7 @@ void main()
     gFix = (pc.flags & (524288u | 32768u | 2048u | 8388608u)) != 524288u || o.x < int(pc.w) / 2;
     gDump = dump_view();
     gEdge = (pc.flags & (2048u | 524288u | 8388608u)) == 8388608u;
+    gOutline = false;
     /* debug_view 27 (bits 19 and 23 alone): the resolve's own inputs for a window of the added frame, in the middle
      * 1920 x 1080 of the picture (what a capture takes). The window is that crop's x 480..959, all its rows, left as
      * it is (the added frame). Left of it, x 0..479: the three 1280 x 720 fields' texels under the window, 160 x 360,
@@ -1816,10 +1818,54 @@ void main()
             vec3 a2 = sample_col(frameA, qA2, invFsz, hiPx).rgb, b2 = sample_col(frameB, qB2, invFsz, hiPx).rgb;
             if (okA2 && okB2)
                 outRgb = max3(abs(a2 - b2)) < 20.0 ? mix(a2, b2, t) : (t < 0.5 ? a2 : b2), gOutline = true;
+            if (okA2 && okB2) gSrcB = t >= 0.5, gSrcQ = gSrcB ? qB2 : qA2;
             else if (okA2)
-                outRgb = a2, gOutline = true;
+                outRgb = a2, gOutline = true, gSrcB = false, gSrcQ = qA2;
             else if (okB2)
-                outRgb = b2, gOutline = true;
+                outRgb = b2, gOutline = true, gSrcB = true, gSrcQ = qB2;
+        }
+    }
+    if (!hudBoth && dbg != 13 && !gEdge && (pc.flags & 32768u) == 0u && hasPrevDepth &&
+        (gOutline || dbg == 6 || dbg == 8 || dbg == 10 || dbg == 11) && du < 24.0)
+    {
+        /* Glow fix (mwilky). A pixel drawn from one real frame's shifted sample, at a place that is nearly the
+         * same in both real frames: where the arriving content is flat (no detail that could be passing
+         * through) and differs from the place only a little, the difference is light that stays on the screen -
+         * the glow around a sunlit body, which the background's motion does not carry (owner's dumps of
+         * 2027-01-02, v3 and v5: a band 15-45 darker than both real frames all along the lit back and arm). The place is
+         * kept, by as much as the three tests agree; at most 60 a channel. debug_view 25 / 26 turn it off */
+        const float dg_ = max3(abs(outRgb - u0));
+        const bool srcB_ = gOutline ? gSrcB : (dbg == 8 || dbg == 10);
+        const vec2 qs_ = clamp(gOutline ? gSrcQ : (srcB_ ? qB : qA), vec2(0.5), fsz - 0.5);
+        const float zS_ = to_z(srcB_ ? texelFetch(dmCurr, to_m720(qs_, hiM), 0).z : texelFetch(dmPrev, to_m720(qs_, hiM), 0).z);
+        if (dg_ > 6.0 && dg_ < 60.0)
+        {
+            /* only beside something nearer and much brighter than what is drawn (the lit body), and only towards
+             * more light: without this a white railing's bars, alike a frame apart, were drawn twice (dump y3) */
+            bool lit_ = false;
+            const float lo_ = dot(outRgb, vec3(0.299, 0.587, 0.114));
+            if (dot(u0, vec3(0.299, 0.587, 0.114)) > lo_)
+                for (int i = 0; i < 16 && !lit_; i++)
+                {
+                    const int j_ = i & 7;
+                    const ivec2 rc_ = clamp(r + ivec2(j_ < 3 ? j_ - 1 : (j_ < 5 ? (j_ == 3 ? -1 : 1) : j_ - 6), j_ < 3 ? -1 : (j_ < 5 ? 0 : 1)) * (i < 8 ? 4 : 10), ivec2(0), hiM);
+                    if (to_z(texelFetch(dmCurr, rc_, 0).z) < 0.75 * zS_ - 0.1)
+                        lit_ = dot(fetch_col(frameB, clamp(rc_ * 3 + 1, ivec2(0), hiPx), hiPx).rgb, vec3(0.299, 0.587, 0.114)) > lo_ + 60.0;
+                }
+            if (lit_) {
+            const vec3 s0_ = srcB_ ? sample_col(frameB, qs_, invFsz, hiPx).rgb : sample_col(frameA, qs_, invFsz, hiPx).rgb;
+            float fl_ = 0.0, st_ = du;
+            for (int i = 0; i < 4; i++)
+            {
+                const vec2 d_ = vec2(i == 0 ? 6.0 : (i == 1 ? -6.0 : 0.0), i == 2 ? 6.0 : (i == 3 ? -6.0 : 0.0));
+                const vec3 s_ = srcB_ ? sample_col(frameB, qs_ + d_, invFsz, hiPx).rgb : sample_col(frameA, qs_ + d_, invFsz, hiPx).rgb;
+                fl_ = max(fl_, max3(abs(s_ - s0_)));
+                const ivec2 qi_ = clamp(o + ivec2(d_), ivec2(0), hiPx);
+                st_ = max(st_, max3(abs(fetch_col(frameA, qi_, hiPx).rgb - fetch_col(frameB, qi_, hiPx).rgb)));
+            }
+            const float w_ = (1.0 - smoothstep(45.0, 60.0, dg_)) * (1.0 - smoothstep(6.0, 10.0, fl_)) * (1.0 - smoothstep(14.0, 24.0, st_));
+            outRgb = mix(outRgb, u0, w_);
+            }
         }
     }
     if (dbg_on())
