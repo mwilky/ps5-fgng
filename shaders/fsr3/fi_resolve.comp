@@ -1789,6 +1789,39 @@ void main()
             outRgb = mix(clamp(outRgb, vec3(0.0), vec3(255.0)), ng_class_col(k) * (is_10bit() ? 166.0 : 255.0), 0.3);
     }
 #endif
+    if (!hole && !hudBoth && dbg != 13 && (!gEdge && !gDump && !dbg_ids() && !(hudP && du < 3.5) && ((!visA && !visB) || dbg == 12 || dbg == 10 || dbg == 11)))
+    {
+        /* the halo along a moving limb (owner's dumps of 2027-01-02): the field's cell at the outline holds the near
+         * surface (the nearest wins), but with its motion this pixel is the near surface in neither real frame - it
+         * is what lies behind. It was held: the later real frame's pixel here, the limb where it will be - skin-
+         * coloured blocks outside the outline. Instead the far surface beside the cell is asked, with its motion:
+         * whichever real frame shows something clearly behind the cell's surface there. zC_, not zP: the
+         * de-dilation above may have set zP to the far side already. debug_view 25 / 26 turn it off */
+        vec4 gF_ = vec4(0.0); float zF_ = 0.0; float zC_ = to_z(gv.z);
+        for (int i = 0; i < 8; i++)
+        {
+            ivec2 d_ = ivec2(i < 3 ? -2 : (i < 5 ? 0 : 2), (i == 0 || i == 3 || i == 5) ? -2 : ((i == 1 || i == 6) ? 0 : 2));
+            if (i == 3) d_ = ivec2(0, -2); if (i == 4) d_ = ivec2(0, 2);
+            vec4 g_ = texelFetch(gameMvField, clamp(r + d_, ivec2(0), ivec2(int(MW) - 1, int(MH) - 1)), 0);
+            float z_ = to_z(g_.z);
+            if (z_ > zF_ && length(g_.xy - mGame) > 3.0) zF_ = z_, gF_ = g_;
+        }
+        if (zF_ > 1.3 * zC_ + 0.5)
+        {
+            vec2 qA2 = c + t * gF_.xy, qB2 = c - (1.0 - t) * gF_.xy;
+            bool okA2 = qA2.x >= 0.0 && qA2.y >= 0.0 && qA2.x < fsz.x && qA2.y < fsz.y && hasPrevDepth &&
+                        to_z(texelFetch(dmPrev, to_m720(qA2, hiM), 0).z) > 1.3 * zC_ + 0.5;
+            bool okB2 = qB2.x >= 0.0 && qB2.y >= 0.0 && qB2.x < fsz.x && qB2.y < fsz.y &&
+                        to_z(texelFetch(dmCurr, to_m720(qB2, hiM), 0).z) > 1.3 * zC_ + 0.5;
+            vec3 a2 = sample_col(frameA, qA2, invFsz, hiPx).rgb, b2 = sample_col(frameB, qB2, invFsz, hiPx).rgb;
+            if (okA2 && okB2)
+                outRgb = max3(abs(a2 - b2)) < 20.0 ? mix(a2, b2, t) : (t < 0.5 ? a2 : b2), gOutline = true;
+            else if (okA2)
+                outRgb = a2, gOutline = true;
+            else if (okB2)
+                outRgb = b2, gOutline = true;
+        }
+    }
     if (dbg_on())
     {
         vec3 tint = dbg_tint(dbg);
