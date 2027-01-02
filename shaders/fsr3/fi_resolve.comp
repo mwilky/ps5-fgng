@@ -1789,7 +1789,7 @@ void main()
             outRgb = mix(clamp(outRgb, vec3(0.0), vec3(255.0)), ng_class_col(k) * (is_10bit() ? 166.0 : 255.0), 0.3);
     }
 #endif
-    if (!hole && !hudBoth && dbg != 13 && (!gEdge && !gDump && !dbg_ids() && !(hudP && du < 3.5) && ((!visA && !visB) || dbg == 12 || dbg == 10 || dbg == 11)))
+    if (!hole && !hudBoth && dbg != 13 && (!gEdge && (pc.flags & 32768u) == 0u && !(hudP && du < 3.5) && ((!visA && !visB) || dbg == 12 || dbg == 10 || dbg == 11)))
     {
         /* the halo along a moving limb (owner's dumps of 2027-01-02): the field's cell at the outline holds the near
          * surface (the nearest wins), but with its motion this pixel is the near surface in neither real frame - it
