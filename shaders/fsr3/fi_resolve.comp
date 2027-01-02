@@ -59,7 +59,7 @@ bool gFix = true;
 /* debug_view 22 (a port's own test): in the left half of the picture the re-light of one-warp bands and the shadow
  * hold only where both real frames show the field's own surface at the place (sameSurfO): not in the band an
  * object near the camera uncovers, where one real frame shows that object. False everywhere else and in the release */
-bool gEdge = false;
+bool gEdge = true; /* a port's own: the ground test below in use; debug_view 25 turns it off */
 /* debug_view 25 (a port's own test; bit 23 without the views' bits): gEdge everywhere, and its test is `ground` -
  * the re-light of one-warp bands and the shadow hold only on a surface that lies flat under the camera (farther 8
  * motion texels up, nearer 8 down): the road, not a character or a wall */
@@ -612,7 +612,7 @@ void main()
     /* debug_view 23: bit 19 alone (neither view's bit with it) */
     gFix = (pc.flags & (524288u | 32768u | 2048u)) != 524288u || o.x < int(pc.w) / 2;
     gDump = dump_view();
-    gEdge = (pc.flags & (2048u | 524288u | 32768u | 8388608u)) == 8388608u;
+    gEdge = (pc.flags & (2048u | 524288u | 32768u | 8388608u)) != 8388608u;
 #endif
 
     uint tCur = tags.tag[12u + slot_of(pc.seq)];
@@ -792,14 +792,12 @@ void main()
 
     float zP = to_z(gv.z);
     bool hole = (gv.w < 1.5);
-#ifdef NG_DEBUG_BUILD
     {
         const ivec2 fs = textureSize(gameMvField, 0);
         const float zU = to_z(texelFetch(gameMvField, ivec2(r.x, max(r.y - 8, 0)), 0).z);
         const float zD = to_z(texelFetch(gameMvField, ivec2(r.x, min(r.y + 8, fs.y - 1)), 0).z);
         gGround = zU > zP * 1.015 && (r.y + 8 >= fs.y || zD < zP * 0.985);
     }
-#endif
 
     uint prev = pc.seq - 1u;
     bool hasPrevDepth = (tPrv & ~CUT) == prev;
@@ -1746,7 +1744,7 @@ void main()
     /* TEST 5O's exit band made visible (bit 23, /data/ps5-fg/switches/exitdebug, as MOTION's), holes only: green -
      * carried on past the edge, A's sample kept; yellow - carried on, A's sample thrown out; orange - the band without
      * the carry; blue - another hole */
-    if ((pc.flags & 8388608u) != 0u && hole && !gDump && !gEdge)
+    if ((pc.flags & 8388608u) != 0u && hole && !gDump && (pc.flags & 2048u) != 0u)
         outRgb = mix(outRgb, (exitX ? (visA ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 1.0, 0.0)) : exitBand ? vec3(1.0, 0.5, 0.0)
                                                                                              : vec3(0.0, 0.4, 1.0)) *
                                  (is_10bit() ? 166.0 : 255.0), 0.35);
