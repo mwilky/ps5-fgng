@@ -60,6 +60,8 @@ bool gFix = true;
  * hold only where both real frames show the field's own surface at the place (sameSurfO): not in the band an
  * object near the camera uncovers, where one real frame shows that object. False everywhere else and in the release */
 bool gEdge = false;
+/* debug_view 24 (the debug build only): see the end of main */
+bool gDump = false;
 bool uim_at(uint frame, vec2 q) /* the same, with a margin */
 {
     if (!gFix)
@@ -568,6 +570,8 @@ vec4 tint_ui(vec4 raw, uint nearSeq, ivec2 o)
  *  0 no tint    the plain blend; and the paths that end early (a still pixel, the minimap's hold, optical flow alone)
  * With bit 19 (the PC test only): red = the class * 16, green = his branch * 16, blue = 255 on a hole. */
 bool ng_view() { return (pc.flags & 32768u) != 0u; }
+/* debug_view 24 (a port's own, for captures): view 22's bits with bit 23 */
+bool dump_view() { return (pc.flags & (32768u | 524288u | 8388608u)) == (32768u | 524288u | 8388608u); }
 vec3 ng_class_col(int k)
 {
     if (k == 1) return vec3(1.0, 0.0, 1.0);
@@ -603,7 +607,8 @@ void main()
 #ifdef NG_DEBUG_BUILD
     /* debug_view 23: bit 19 alone (neither view's bit with it) */
     gFix = (pc.flags & (524288u | 32768u | 2048u)) != 524288u || o.x < int(pc.w) / 2;
-    gEdge = (pc.flags & (524288u | 32768u)) == (524288u | 32768u) && (((o.x >> 6) + (o.y >> 6)) & 1) == 0;
+    gDump = dump_view();
+    gEdge = (pc.flags & (524288u | 32768u | 8388608u)) == (524288u | 32768u) && (((o.x >> 6) + (o.y >> 6)) & 1) == 0;
 #endif
 
     uint tCur = tags.tag[12u + slot_of(pc.seq)];
@@ -1690,7 +1695,23 @@ void main()
                       lit >= 0.5 ? 4 : lit >= 0.0 ? 5 : band ? ((dbg == 6 || dbg == 11) ? 6 : 7) : hole ? 8 :
                       dbg == 15 ? 9 : dbg >= 6 ? 10 : dbg == 4 ? 11 :
                       (dbg == 5 && dw > 0.5 * (blendThr + snapThr)) ? 12 : 0;
-        if (dbg_ids())
+        if (dump_view())
+        {
+            /* debug_view 24: each 2 x 2 pixels hold the added frame (even x, even y), A's warp (odd x, even y),
+             * B's warp (even x, odd y) and what made the pixel (odd x, odd y): red = his branch * 16 + 1 A seen
+             * + 2 B seen + 4 A inside + 8 B inside; green = this view's class * 16 + 8 in the later added frame
+             * + 4 the same surface in both frames + 2 a hole; blue = the game's motion in quarter pixels */
+            const int mx = (o.x & 1) + 2 * (o.y & 1);
+            if (mx == 1)
+                outRgb = cA;
+            else if (mx == 2)
+                outRgb = cB;
+            else if (mx == 3)
+                outRgb = vec3(float(dbg) * 16.0 + (visA ? 1.0 : 0.0) + (visB ? 2.0 : 0.0) + (inA ? 4.0 : 0.0) + (inB ? 8.0 : 0.0),
+                              float(k) * 16.0 + (t < 0.5 ? 0.0 : 8.0) + (sameSurfO ? 4.0 : 0.0) + (hole ? 2.0 : 0.0),
+                              min(sqrt(m2) * 4.0, 255.0));
+        }
+        else if (dbg_ids())
         {
             /* debug_view 22 (a port's own, for captures): the added frame as it is on the even rows; on the odd rows
              * what made the pixel: red = this view's class * 16 (+ 8 in the later added frame), green = his branch
@@ -1713,7 +1734,7 @@ void main()
     /* TEST 5O's exit band made visible (bit 23, /data/ps5-fg/switches/exitdebug, as MOTION's), holes only: green -
      * carried on past the edge, A's sample kept; yellow - carried on, A's sample thrown out; orange - the band without
      * the carry; blue - another hole */
-    if ((pc.flags & 8388608u) != 0u && hole)
+    if ((pc.flags & 8388608u) != 0u && hole && !gDump)
         outRgb = mix(outRgb, (exitX ? (visA ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 1.0, 0.0)) : exitBand ? vec3(1.0, 0.5, 0.0)
                                                                                              : vec3(0.0, 0.4, 1.0)) *
                                  (is_10bit() ? 166.0 : 255.0), 0.35);
