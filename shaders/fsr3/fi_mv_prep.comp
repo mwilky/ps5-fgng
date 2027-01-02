@@ -152,6 +152,86 @@ void prep(uvec2 o)
         }
     }
 
+    /* Rim fix (mwilky, 2027-01-02; dumps of the owner's Pro, on foot, the camera turning). The game's motion image
+     * holds a blend along an outline: the 2-3 render texels at a character's rim carry 25-40 % of the background's
+     * motion on top of their own (a rim at +13 px between a body at -4 and a background at +52, the same share in x
+     * and y), at the body's depth. The scatter then throws those cells 2-4 cells past the outline, where they win as
+     * the nearest: a band the field calls body in neither real frame, drawn from B's rim - skin-coloured blocks
+     * outside the outline, and notches where they were thrown out again. Such a cell takes its own surface's motion:
+     * with something clearly behind it within 4 cells (the first found), the same-surface cell 2 (else 4) cells off
+     * whose motion is the farthest from that background's, when the cell's own lies between the two (on their line,
+     * at least 15 % of the way to the background) and the step is 3 px and 15 % at least - a surface whose motion
+     * changes smoothly (the ground, a wheel) has no such step. Block flag 65536 (debug_view 29) leaves it out. */
+    if ((pc.flags & 65536u) == 0u && !cellBad)
+    {
+        const vec2 to4k = vec2(3840.0 / float(pc.rw), 2160.0 / float(pc.rh));
+        const float zc = exp2(MAX_EZ - bestNear) - 1.0;
+        const vec2 mOwn = bestMv * to4k;
+        float zk[16];
+        vec2 mk[16];
+        bool hasFar = false;
+        vec2 mFar = vec2(0.0);
+        for (int i = 0; i < 16; ++i)
+        {
+            const int j = i & 7;
+            const ivec2 d = ivec2(j < 3 ? j - 1 : (j < 5 ? (j == 3 ? -1 : 1) : j - 6), j < 3 ? -1 : (j < 5 ? 0 : 1)) *
+                            (i < 8 ? 2 : 4);
+            const ivec2 cq = ivec2(o) + d;
+            zk[i] = -1.0;
+            mk[i] = vec2(0.0);
+            if (cq.x < 0 || cq.y < 0 || cq.x >= int(MW) || cq.y >= int(MH))
+                continue;
+            const ivec2 q = min(ivec2((vec2(cq) + 0.5) * k), hi);
+            const float dd = READ_DEPTH(q);
+            vec2 mv = READ_MOTION(q);
+            if (bad_float(dd) || dd < 0.0 || dd > 1.0 || bad_float(mv.x) || bad_float(mv.y))
+                continue;
+            if (mv.x == -10000.0 && mv.y == -10000.0)
+                mv = vec2(0.0);
+            else if (dot(mv, mv) > 16000000.0)
+                continue;
+            zk[i] = dd > 1e-6 ? min(NEAR / dd, 1e5) : 1e5;
+            mk[i] = mv * to4k;
+            if (!hasFar && zk[i] > 1.3 * zc + 0.5)
+            {
+                hasFar = true;
+                mFar = mk[i];
+            }
+        }
+        if (hasFar)
+        {
+            const float dOwn = length(mOwn - mFar);
+            float dInt = 0.0;
+            vec2 mInt = vec2(0.0);
+            for (int r = 0; r < 2 && dInt == 0.0; ++r)
+            {
+                float best = 0.0;
+                vec2 bm = vec2(0.0);
+                for (int i = r * 8; i < r * 8 + 8; ++i)
+                {
+                    const float dk = length(mk[i] - mFar);
+                    if (zk[i] > 0.8 * zc - 0.2 && zk[i] < 1.15 * zc + 0.25 && dk > best)
+                    {
+                        best = dk;
+                        bm = mk[i];
+                    }
+                }
+                if (best > dOwn + max(3.0, 0.15 * best))
+                {
+                    dInt = best;
+                    mInt = bm;
+                }
+            }
+            if (dInt > 0.0)
+            {
+                const vec2 v = mInt - mFar;
+                const float s = dot(mOwn - mFar, v) / max(dInt * dInt, 1e-6);
+                if (s < 0.85 && length(mOwn - (mFar + clamp(s, 0.0, 1.0) * v)) < 0.15 * dInt + 1.5)
+                    bestMv = mInt / to4k;
+            }
+        }
+    }
+
     vec2 mv4k = bestMv * vec2(3840.0 / float(pc.rw), 2160.0 / float(pc.rh)); // render px -> 4K px
     if (bad_float(mv4k.x) || bad_float(mv4k.y))
     {

@@ -454,6 +454,10 @@ static void after_apply(struct ng_apply *a, uint64_t context)
      * the prep PREP_RING frames ago */
     struct fsr3_block block = { 0 };
     block.flags = a->cut ? F_STALE | F_CUT : 0; /* the slot's tag carries the cut */
+#ifdef NG_DEBUG_BUILD
+    if (NG_SW(&cfg, debug_view) == 29) /* the picture as it is, without fi_mv_prep.comp's rim fix */
+        block.flags |= 65536u;
+#endif
     block.num_levels = OF_LEVELS, block.dir = gens_max, block.w = MW, block.h = MH;
     block.seq = (uint32_t)(number + TAG_BASE - 1);
     block.rw = snap_w, block.rh = snap_h, block.pass = S_PREP;
