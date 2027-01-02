@@ -715,7 +715,7 @@ static int gpu_run(const uint32_t *w, const uint32_t *end)
             digest_add((const void *)(uintptr_t)(0x200000000ull | user[2]), 0x100);
             dispatched = 1;
             gpu_dispatches++;
-            if ((code & 0x1fffff) >= 0x140000 && (code & 0x1fffff) < 0x168000) { /* FSR3's passes (core/fsr3.c) */
+            if ((code & 0x1fffff) >= 0x140000 && (code & 0x1fffff) < 0x16a000) { /* FSR3's passes (core/fsr3.c) */
                 const int rc = fsr3_gpu(code, user, groups, threads);
                 if (rc < 0)
                     return rc;
