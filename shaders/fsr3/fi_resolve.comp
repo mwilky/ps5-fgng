@@ -60,8 +60,11 @@ bool gFix = true;
  * hold only where both real frames show the field's own surface at the place (sameSurfO): not in the band an
  * object near the camera uncovers, where one real frame shows that object. False everywhere else and in the release */
 bool gEdge = false;
-/* debug_view 25 and 26 (a port's own test; bit 23 without bit 19): the field's texel at an object's outline chosen
- * per pixel - see `outline` in main. False everywhere else and in the release */
+/* gEdge, debug_view 25 and 26 (a port's own; bit 23 without bit 19): the shadow holds and the one-warp re-light as
+ * they were - on foot too. Everywhere else and in the release they apply only in a car (in_car, as car_relight's):
+ * on foot a pixel at a place that happens to look alike in both real frames was held from them or re-lit to them,
+ * in the band the player uncovers - specks along the outline, and a fence post behind the player's head half drawn
+ * (owner's dumps of 2027-01-02, debug_view 27: 48 % of the post's pixels; 100 % with this) */
 /* debug_view 24 (the debug build only): see the end of main */
 bool gDump = false;
 bool gOutline = false; /* the outline test moved this pixel to another texel of the field */
@@ -834,39 +837,6 @@ void main()
     ivec2 r = to_m720(vec2(o), hiM);
     vec4 gv = texelFetch(gameMvField, r, 0);
 #ifdef NG_DEBUG_BUILD
-    if (gEdge)
-    {
-        /* outline: the field is 1280 x 720, so an object's outline in the added frame is cut in 3-pixel steps. Where
-         * the texel or one beside it holds a much nearer surface than another (or a hole), the pixel itself is asked:
-         * with the near surface's motion, do both real frames show the same thing? Yes: the pixel is the near
-         * surface's. Clearly not, and the field said the near surface: it is the far side's (or the hole's). */
-        ivec2 rN = r, rF = r;
-        vec4 gN = gv, gF = gv;
-        for (int i = 0; i < 4; i++)
-        {
-            const ivec2 rn = clamp(r + ivec2(i == 0 ? -1 : i == 1 ? 1 : 0, i == 2 ? -1 : i == 3 ? 1 : 0), ivec2(0), hiM);
-            const vec4 g = texelFetch(gameMvField, rn, 0);
-            if (g.w >= 1.5 && (gN.w < 1.5 || g.z > gN.z))
-                gN = g, rN = rn;
-            if (gF.w >= 1.5 && (g.w < 1.5 || g.z < gF.z))
-                gF = g, rF = rn;
-        }
-        if (gN.w >= 1.5 && (gF.w < 1.5 || to_z(gF.z) > 1.3 * to_z(gN.z) + 0.5) && !any(isnan(gN.xy)) && !any(isinf(gN.xy)))
-        {
-            const float eN = max3(abs(sample_col(frameA, c + t * gN.xy, invFsz, hiPx).rgb -
-                                      sample_col(frameB, c - (1.0 - t) * gN.xy, invFsz, hiPx).rgb));
-            if (eN < 10.0)
-            {
-                gOutline = rN != r;
-                gv = gN, r = rN;
-            }
-            else if (rN == r && eN > 30.0)
-            {
-                gOutline = true;
-                gv = gF, r = rF;
-            }
-        }
-    }
 #endif
     vec2 mGame = gv.xy;
     float m2 = dot(mGame, mGame);
@@ -1377,7 +1347,7 @@ void main()
         // changes by more than 24 between A and B, and pixels and clumps of the shadow's copy stayed: dark specks on
         // the road behind the car. With one sample only, a place that changed by half of what the sample is off at
         // most still counts as staying put
-        tHeld = err > tol && err > du && (du < 24.0 || err > 2.0 * du);
+        tHeld = err > tol && err > du && (du < 24.0 || err > 2.0 * du) && (gEdge || in_car(hiM));
     }
 
     float blendThr = is_10bit() ? 20.0 : 24.0;
@@ -1509,7 +1479,7 @@ void main()
          * instead of the real frames. */
         float exitW = car_road() ? 1.0 - smoothstep(600.0, 900.0, abs(float(o.x) - 0.5 * float(pc.w))) : 1.0;
         if ((inB || (o.y > int(pc.h) - 360 && zP < 12.0 && exitW > 0.0)) &&
-            zP < 24.0 && m2 > 16.0 && du < 24.0 && dAu > 22.0 && du < 0.40 * dAu && sameSurfO)
+            zP < 24.0 && m2 > 16.0 && du < 24.0 && dAu > 22.0 && du < 0.40 * dAu && sameSurfO && (gEdge || in_car(hiM)))
         {
             if (shadow_move())
                 outRgb = cA, shSrc = 0;
@@ -1525,7 +1495,7 @@ void main()
     else if (visB)
     {
         float dBu = max3(abs(cB - u0));
-        if (inA && zP < 24.0 && m2 > 16.0 && du < 24.0 && dBu > 18.0 && du < 0.45 * dBu && sameSurfO)
+        if (inA && zP < 24.0 && m2 > 16.0 && du < 24.0 && dBu > 18.0 && du < 0.45 * dBu && sameSurfO && (gEdge || in_car(hiM)))
         {
             if (shadow_move())
                 outRgb = cB, shSrc = 1;
@@ -1544,7 +1514,7 @@ void main()
         {
             float zB = to_z(texelFetch(dmCurr, to_m720(qB, hiM), 0).z);
             float dBu = max3(abs(cB - u0));
-            bool shadowHold = inA && zP < 24.0 && m2 > 16.0 && du < 24.0 && dBu > 18.0 && du < 0.45 * dBu && sameSurfO;
+            bool shadowHold = inA && zP < 24.0 && m2 > 16.0 && du < 24.0 && dBu > 18.0 && du < 0.45 * dBu && sameSurfO && (gEdge || in_car(hiM));
             bool okB = !mvRejB && ((zB > zP * 0.90 - 0.1) || (zP > 150.0 && zB > 150.0));
             outRgb = ((!shadowHold || car_road()) && okB) ? cB : holdCol;
             if (car_road() && okB && shadowHold)
@@ -1579,7 +1549,7 @@ void main()
      * car, the road under it with the world: shown twice, half dark), only in a car and only where the blend's
      * brightness differs from the real frames' at o. Every re-light only as far as the lighting at o is screen-still
      * (lit_still): shadows that move with the road are never re-lit from the real frames. */
-    if (car_road() && shadeW < 0.0 && (dbg == 6 || dbg == 8) && m2 > 16.0 && zP < 30.0 && !(exitX && hole))
+    if (car_road() && shadeW < 0.0 && (dbg == 6 || dbg == 8) && m2 > 16.0 && zP < 30.0 && !(exitX && hole) && (gEdge || in_car(hiM)))
         shadeW = dbg == 6 ? 0.0 : 1.0;
     if (car_relight() && shadeW < 0.0 && dbg == 2 && m2 > 4.0 && zP < 30.0 && o.y > int(pc.h) * 2 / 5 &&
         abs(o.x - int(pc.w) / 2) < 1200 && abs(dot(outRgb - u0, vec3(0.299, 0.587, 0.114))) > 10.0 && in_car(hiM))
