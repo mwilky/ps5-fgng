@@ -872,6 +872,7 @@ int fsr3_ready(const uint32_t *buffers, uint32_t count, uint32_t index, int idle
                 NG_SW(&cfg, debug_view) == 22 ? F_NG_VIEW | 524288u /* the rules as numbers on the odd rows */ :
                 NG_SW(&cfg, debug_view) == 24 ? F_NG_VIEW | 524288u | 8388608u /* the added frame, both warps and the rules in each 2 x 2 */ :
                 NG_SW(&cfg, debug_view) == 25 ? 8388608u /* a test: an object's outline chosen per pixel */ :
+                NG_SW(&cfg, debug_view) == 27 ? 524288u | 8388608u /* the resolve's inputs for a window, for captures */ :
                 NG_SW(&cfg, debug_view) == 26 ? F_NG_VIEW | 8388608u /* view 24 with view 25's test */ :
                 NG_SW(&cfg, debug_view) == 23 ? 524288u /* the right half without the subtitle fix */ : 0;
 #endif

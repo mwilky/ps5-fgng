@@ -70,7 +70,7 @@ void main()
     } else if (VIEW == 23) {
         // texel for texel: the bottom middle of NG's added frame (where the game's subtitles are)
         o = texelFetch(shown, p + ivec2((textureSize(shown, 0).x - ng.render_size.x) / 2, textureSize(shown, 0).y - ng.render_size.y), 0);
-    } else if (VIEW == 9 || VIEW == 10 || VIEW == 22 || VIEW == 24 || VIEW == 26) {
+    } else if (VIEW == 9 || VIEW == 10 || VIEW == 22 || VIEW == 24 || VIEW == 26 || VIEW == 27) {
         // texel for texel: the middle of NG's added frame (9) or of the game's frame (10)
         o = texelFetch(shown, p + (textureSize(shown, 0) - ng.render_size) / 2, 0);
     } else {

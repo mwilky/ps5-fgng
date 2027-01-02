@@ -573,6 +573,20 @@ vec4 tint_ui(vec4 raw, uint nearSeq, ivec2 o)
  *  0 no tint    the plain blend; and the paths that end early (a still pixel, the minimap's hold, optical flow alone)
  * With bit 19 (the PC test only): red = the class * 16, green = his branch * 16, blue = 255 on a hole. */
 bool ng_view() { return (pc.flags & 32768u) != 0u; }
+/* debug_view 27 (a port's own, for captures): three 10-bit numbers as one pixel of a 10-bit display buffer */
+vec4 raw10(uvec3 k)
+{
+#if HW_HDR
+    return vec4(vec3(k) / 1023.0, 1.0);
+#else
+    uint w = k.r | (k.g << 10u) | (k.b << 20u) | (3u << 30u);
+    return vec4(float(w & 255u), float((w >> 8u) & 255u), float((w >> 16u) & 255u), float(w >> 24u)) / 255.0;
+#endif
+}
+uint fix20(float v, float scale) /* a float as 20 bits: v * scale + 524288 */
+{
+    return (isnan(v) || isinf(v)) ? 0u : uint(clamp(floor(v * scale + 0.5) + 524288.0, 1.0, 1048575.0));
+}
 /* debug_view 24 (a port's own, for captures): view 22's bits with bit 23 */
 bool dump_view() { return (pc.flags & (32768u | 8388608u)) == (32768u | 8388608u); }
 vec3 ng_class_col(int k)
@@ -609,9 +623,53 @@ void main()
     int dbg = 13;
 #ifdef NG_DEBUG_BUILD
     /* debug_view 23: bit 19 alone (neither view's bit with it) */
-    gFix = (pc.flags & (524288u | 32768u | 2048u)) != 524288u || o.x < int(pc.w) / 2;
+    gFix = (pc.flags & (524288u | 32768u | 2048u | 8388608u)) != 524288u || o.x < int(pc.w) / 2;
     gDump = dump_view();
     gEdge = (pc.flags & (2048u | 524288u | 8388608u)) == 8388608u;
+    /* debug_view 27 (bits 19 and 23 alone): the resolve's own inputs for a window of the added frame, in the middle
+     * 1920 x 1080 of the picture (what a capture takes). The window is that crop's x 480..959, all its rows, left as
+     * it is (the added frame). Left of it, x 0..479: the three 1280 x 720 fields' texels under the window, 160 x 360,
+     * each 3 x 3 pixels - one row per field (the game-motion field, B's depth and motion, A's), three pixels per
+     * texel holding x, y, z, w as 20-bit numbers (x and y * 64, z and w * 16384, each + 524288; 0 = not a number).
+     * Right of it: frame A's pixels of the window (x 960..1439) and frame B's (x 1440..1919) as they are; the first
+     * 8 pixels of A's top row hold t, the flags, the frame number, the window's first texel and the picture's size. */
+    if ((pc.flags & (2048u | 32768u | 524288u | 8388608u)) == (524288u | 8388608u))
+    {
+        const ivec2 crop = ivec2((int(pc.w) - 1920) / 2, (int(pc.h) - 1080) / 2);
+        const ivec2 p = o - crop;
+        if (p.x >= 0 && p.y >= 0 && p.x < 1920 && p.y < 1080 && (p.x < 480 || p.x >= 960))
+        {
+            const ivec2 w0 = crop + ivec2(480, 0);
+            const ivec2 m0 = ivec2(vec2(w0) * (1.0 / S_MV));
+            if (p.x >= 960)
+            {
+                const ivec2 s = w0 + ivec2((p.x - 960) % 480, p.y);
+                vec4 px = p.x < 1440 ? texelFetch(frameA, s, 0) : texelFetch(frameB, s, 0);
+                if (p.y == 0 && p.x < 968)
+                {
+                    const int i = p.x - 960;
+                    px = raw10(i == 0 ? uvec3(uint(pc.t * 1023.0 + 0.5), 693u, 341u) :
+                               i == 1 ? uvec3(pc.flags & 1023u, (pc.flags >> 10u) & 1023u, (pc.flags >> 20u) & 1023u) :
+                               i == 2 ? uvec3(pc.flags >> 30u, pc.seq & 1023u, (pc.seq >> 10u) & 1023u) :
+                               i == 3 ? uvec3(uint(m0.x), uint(m0.y), 0u) :
+                               i == 4 ? uvec3(uint(pc.w) & 1023u, uint(pc.w) >> 10u, 0u) :
+                               i == 5 ? uvec3(uint(pc.h) & 1023u, uint(pc.h) >> 10u, 0u) :
+                               i == 6 ? uvec3(uint(w0.x) & 1023u, uint(w0.x) >> 10u, 0u) :
+                                        uvec3(uint(w0.y) & 1023u, uint(w0.y) >> 10u, 0u));
+                }
+                imageStore(outImg, o, px);
+                return;
+            }
+            const ivec2 tx = clamp(m0 + ivec2(p.x / 3, p.y / 3), ivec2(0), ivec2(int(MW) - 1, int(MH) - 1));
+            const int fld = p.y % 3, part = p.x % 3;
+            const vec4 g = fld == 0 ? texelFetch(gameMvField, tx, 0) : fld == 1 ? texelFetch(dmCurr, tx, 0) : texelFetch(dmPrev, tx, 0);
+            const uint x = fix20(g.x, 64.0), y = fix20(g.y, 64.0), z = fix20(g.z, 16384.0), w = fix20(g.w, 16384.0);
+            imageStore(outImg, o, raw10(part == 0 ? uvec3(x >> 10u, x & 1023u, y >> 10u) :
+                                        part == 1 ? uvec3(y & 1023u, z >> 10u, z & 1023u) :
+                                                    uvec3(w >> 10u, w & 1023u, 1023u)));
+            return;
+        }
+    }
 #endif
 
     uint tCur = tags.tag[12u + slot_of(pc.seq)];
