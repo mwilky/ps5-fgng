@@ -24,7 +24,7 @@ You need:
 Steps:
 
 1. Download the pack kit `fgng-lsfg4-kit-2.tar.xz` from the
-   [1.0.0 release](https://github.com/Swordpdf/ps5-fgng/releases/tag/v1.0.0) (1.0.1 uses the same packs). Open "Ubuntu" (WSL) and unpack it into your
+   [1.0.0 release](https://github.com/Swordpdf/ps5-fgng/releases/tag/v1.0.0) (1.0.1 and 1.0.2 use the same packs). Open "Ubuntu" (WSL) and unpack it into your
    Linux home folder:
 
        tar xf "/mnt/c/Users/<your Windows user>/Downloads/fgng-lsfg4-kit-2.tar.xz" -C ~
