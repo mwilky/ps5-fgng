@@ -60,6 +60,7 @@ bool gFix = true;
  * hold only where both real frames show the field's own surface at the place (sameSurfO): not in the band an
  * object near the camera uncovers, where one real frame shows that object. False everywhere else and in the release */
 bool gEdge = false;
+bool gUiCut = false; /* a warped sample was thrown out for the game's UI (panel, minimap, compass, still UI edge) */
 /* gEdge, debug_view 25 and 26 (a port's own; bit 23 without bit 19): the shadow holds and the one-warp re-light as
  * they were - on foot too. Everywhere else and in the release they apply only in a car (in_car, as car_relight's):
  * on foot a pixel at a place that happens to look alike in both real frames was held from them or re-lit to them,
@@ -629,6 +630,7 @@ void main()
     gFix = (pc.flags & (524288u | 32768u | 2048u | 8388608u)) != 524288u || o.x < int(pc.w) / 2;
     gDump = dump_view();
     gEdge = (pc.flags & (2048u | 524288u | 8388608u)) == 8388608u;
+    gUiCut = false;
     /* debug_view 27 (bits 19 and 23 alone): the resolve's own inputs for a window of the added frame, in the middle
      * 1920 x 1080 of the picture (what a capture takes). The window is that crop's x 480..959, all its rows, left as
      * it is (the added frame). Left of it, x 0..479: the three 1280 x 720 fields' texels under the window, 160 x 360,
@@ -1172,8 +1174,8 @@ void main()
     bool cmp8 = compass_up && !is_10bit(); /* the compass per pixel (ui_opaque_at above), as one box with 10-bit buffers */
     bool panelA = map_up && on_minimap(qA, 2.0, map_large);
     bool panelB = map_up && on_minimap(qB, 2.0, map_large);
-    if (panelA) visA = false;
-    if (panelB) visB = false;
+    if (panelA) visA = false, gUiCut = true;
+    if (panelB) visB = false, gUiCut = true;
     if (hudOn && m2 > 4.0)
     {
         /* 2026-12-01 (captures 4495..4497 / 9313..9315): a sample is thrown out only where it lands on the HUD's own
@@ -1200,8 +1202,8 @@ void main()
                            still_at(iqB, hiPx, srcStill) &&
                            (!hudP || max3(abs(sample_col(frameB, qB, invFsz, hiPx).rgb -
                                               sample_col(frameA, qB + mGame, invFsz, hiPx).rgb)) > 12.0)));
-        if (hA) visA = false;
-        if (hB) visB = false;
+        if (hA) visA = false, gUiCut = true;
+        if (hB) visB = false, gUiCut = true;
         hudBoth = (hA && hB) || (hA && !visB) || (hB && !visA);
         /* NG's own (ps5-mvfg has no rule for it): a pixel of the phone box with one sample in the box and the other
          * from outside it kept the outside one - the sharp world drawn into the frosted panel, a band as wide as the
@@ -1222,8 +1224,8 @@ void main()
          * given up, or the UI would stay behind at its old place */
         if ((sA || !visA) && (sB || !visB) && uim_near(t < 0.5 ? pc.seq - 1u : pc.seq, o).x >= 0)
             sA = inA && uim_on(pc.seq - 1u, qA), sB = inB && uim_on(pc.seq, qB);
-        if (sA) visA = false;
-        if (sB) visB = false;
+        if (sA) visA = false, gUiCut = true;
+        if (sB) visB = false, gUiCut = true;
         hudBoth = (sA && sB) || (sA && !visB) || (sB && !visA);
         uiBeside = gFix && (sA || sB);
     }
@@ -1266,8 +1268,8 @@ void main()
             sA = sA || (inA && on_compass_line(ivec2(qA)));
             sB = sB || (inB && on_compass_line(ivec2(qB)));
         }
-        if (sA) visA = false;
-        if (sB) visB = false;
+        if (sA) visA = false, gUiCut = true;
+        if (sB) visB = false, gUiCut = true;
         if ((sA && sB) || (sA && !visB) || (sB && !visA))
             hudBoth = true;
     }
@@ -1282,8 +1284,8 @@ void main()
             bool sB = inB && ui_at(frameB, frameA, qB, hiPx);
             if (sA || sB)
             {
-                if (sA) visA = false;
-                if (sB) visB = false;
+                if (sA) visA = false, gUiCut = true;
+                if (sB) visB = false, gUiCut = true;
                 hudBoth = (sA && sB) || (sA && !visB) || (sB && !visA);
             }
         }
@@ -1822,7 +1824,7 @@ void main()
                 outRgb = b2, gOutline = true;
         }
     }
-    if (!hudBoth && dbg != 13 && !gEdge && (pc.flags & 32768u) == 0u && !(hudP && du < 3.5) && (!hole && (dbg == 6 || dbg == 7 || dbg == 8 || dbg == 9 || dbg == 10 || dbg == 11 || dbg == 12)))
+    if (!hudBoth && dbg != 13 && !gEdge && (pc.flags & 32768u) == 0u && !(hudP && du < 3.5) && !gUiCut && (!hole && (dbg == 6 || dbg == 7 || dbg == 8 || dbg == 9 || dbg == 10 || dbg == 11 || dbg == 12)))
     {
         /* where the two real frames were not blended, the one nearer in time is asked first: it is shifted by
          * the smaller part of the motion, so a motion that is a little wrong at an outline moves it least, and
@@ -1835,7 +1837,14 @@ void main()
         if (qN_.x >= 0.0 && qN_.y >= 0.0 && qN_.x < fsz.x && qN_.y < fsz.y && (useB_ || hasPrevDepth))
         {
             float zN_ = useB_ ? to_z(texelFetch(dmCurr, to_m720(qN_, hiM), 0).z) : to_z(texelFetch(dmPrev, to_m720(qN_, hiM), 0).z);
-            if (zN_ > 0.8 * zC_ - 0.2 && zN_ < 1.15 * zC_ + 0.25) outRgb = useB_ ? cB : cA;
+            /* not a sample of the game's UI: what stays the same in both real frames at the place it is read from */
+            float st_ = 0.0;
+            for (int i = 0; i < 5; i++)
+            {
+                ivec2 qi_ = clamp(ivec2(qN_) + ivec2(i == 1 ? -2 : (i == 2 ? 2 : 0), i == 3 ? -2 : (i == 4 ? 2 : 0)), ivec2(0), hiPx);
+                st_ = max(st_, max3(abs(fetch_col(frameA, qi_, hiPx).rgb - fetch_col(frameB, qi_, hiPx).rgb)));
+            }
+            if (st_ > 6.0 && zN_ > 0.8 * zC_ - 0.2 && zN_ < 1.15 * zC_ + 0.25) outRgb = useB_ ? cB : cA;
         }
     }
     if (dbg_on())
