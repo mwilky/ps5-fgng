@@ -115,15 +115,15 @@
 #define OFF_HDR_END      0x140000u
 _Static_assert(OFF_HDR_TABLE + HDR_TABLES * TABLE2_STEP <= OFF_HDR_CODE, "HDR's tables run into its code");
 _Static_assert(OFF_HDR_CODE % MOTION_CODE_ALIGN == 0 && OFF_HDR_CODE < OFF_HDR_END, "HDR's code place");
-/* FSR3's places (core/fsr3.c), inside 0x140000 .. 0x19ffff: its shaders' code (256-byte steps; 0x28000 of room, since
+/* FSR3's places (core/fsr3.c), inside 0x140000 .. 0x19ffff: its shaders' code (256-byte steps; 0x2a000 of room (0x28000 until the rim fix in fi_mv_prep.comp, mwilky 2027-01-02), since
  * UI motion's two shaders came the 0x20000 before had 0x500 left: fsr3.c shaders_fit counts it at the start and
  * tools/check_blob.py room at build time), then its barrier's fence, then a ring of places (four frames of the game),
- * each with 0x1000 of blocks and its tables: to 0x185000; then the prep's blocks and tables (two sets of a ring of
- * twelve, fsr3.c PREP_RING): to 0x188800 (0x188800 .. 0x19ffff free; fsr3.c asserts the order and the end). Until
+ * each with 0x1000 of blocks and its tables: to 0x187000; then the prep's blocks and tables (two sets of a ring of
+ * twelve, fsr3.c PREP_RING): to 0x18a800 (0x18a800 .. 0x19ffff free; fsr3.c asserts the order and the end). Until
  * 2026-12-10 FSR3's region ran to 0x1c0000; its last 128 KiB, never used, now hold the intro's picture */
 #define OFF_FSR3_CODE    0x140000u
-#define OFF_FSR3         0x168000u
-#define OFF_FSR3_RING    0x169000u
+#define OFF_FSR3         0x16a000u
+#define OFF_FSR3_RING    0x16b000u
 #define FSR3_TABLE_STEP  0x200u  /* its resolve's table is 368 bytes */
 #define FSR3_RING_STEP   0x7000u /* 0x1000 + 48 tables */
 #define FSR3_END         0x1a0000u
